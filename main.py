@@ -74,23 +74,31 @@ def ret_ok(asset, t):
     return now * RET_DEN >= then * RET_NUM
 
 
-def decide(asset, t):
-    """The decision for one line: buy 100% on a confirmed correlated rally,
-    else hold. Only ever buys once, while flat with nothing pending."""
-    global pending, held
-    if pending is not None or held is not None:
-        return HOLD
+def rally_confirmed(asset, t):
+    """True when asset's 24-step return clears +1.50% at close t and at the
+    previous close, and both other assets also clear it at the previous
+    close: a correlated rally confirmed on two consecutive closes, not a
+    lone spike in the chop."""
     if not ret_ok(asset, t):
-        return HOLD
+        return False
     if not ret_ok(asset, t - STEP_MS):
-        return HOLD
+        return False
     others = 0
     for other in ASSETS:
         if other == asset:
             continue
         if ret_ok(other, t - STEP_MS):
             others += 1
-    if others < CROSS_NEED:
+    return others >= CROSS_NEED
+
+
+def decide(asset, t):
+    """The decision for one line: buy 100% on a confirmed correlated rally,
+    else hold. Only ever buys once, while flat with nothing pending."""
+    global pending, held
+    if pending is not None or held is not None:
+        return HOLD
+    if not rally_confirmed(asset, t):
         return HOLD
     pending = (asset, t)
     return BUY_ALL
